@@ -29,3 +29,15 @@ header{position:sticky;top:0;z-index:20;background:#fafbf7f2;backdrop-filter:blu
 .google-play-download a { display: inline-block; border-radius: 8px; }
 .google-play-download img { display: block; max-width: 100%; height: auto; }
 .google-play-download a:focus-visible { outline: 2px solid #166456; outline-offset: 2px; }
+
+.nav-account { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 5px 12px; border: 1px solid #b9d0c4; border-radius: 10px; color: var(--ink); white-space: nowrap; font-weight: 700; }
+.nav-account:hover { background: #e9f1eb; }
+@media (max-width: 760px) {
+  .nav .nav-account { margin-inline-start: auto; }
+  .nav .nav-download { margin-inline-start: 0; }
+}
+@media (max-width: 400px) {
+  .nav .nav-download { padding-inline: 9px; }
+  .nav .nav-download > span { display: none; }
+  .nav .nav-account { padding-inline: 9px; }
+}
