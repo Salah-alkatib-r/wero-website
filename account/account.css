@@ -19,3 +19,15 @@ dialog{width:min(29rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);bor
 .plan-inputs { display: grid; gap: .65rem; }
 .plan-inputs:empty { display: none; }
 .plan-details { padding-inline-start: 1.2rem; margin-block: 0; }
+.portal-tabs { margin-block: 1.25rem; }
+.portal-tabs button:disabled { opacity: .45; cursor: default; }
+#start-withdrawal { margin-top: 1rem; }
+.withdrawal-form { margin-top: 1rem; max-inline-size: 34rem; }
+.withdrawal-form label { display: block; margin-top: .5rem; font-weight: 700; }
+.withdrawal-form input { box-sizing: border-box; inline-size: 100%; margin-block: .3rem .7rem; padding: .65rem .75rem; font: inherit; color: inherit; background: #fff; border: 1px solid #c2d5d0; border-radius: .65rem; }
+.withdrawal-form[hidden] { display: none; }
+.wallet-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.8rem; }
+.wallet-actions[hidden] { display:none; }
+.wallet-actions .quiet { border:1px solid #c2d5d0; padding:.55rem .8rem; border-radius:.65rem; min-height:44px; background:#fff; color:#16483f; }
+.wallet-actions .quiet:disabled { opacity:.5; cursor:default; }
+#gem-deposit-dialog select { width:100%; margin:.4rem 0 .8rem; }
