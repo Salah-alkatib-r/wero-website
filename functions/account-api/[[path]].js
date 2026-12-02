@@ -1,4 +1,4 @@
-const routes = { google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', withdraw: 'POST',
+const routes = { google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', 'order-retry': 'POST', withdraw: 'POST',
   'wallet-convert': 'POST', 'gem-deposit': 'POST', logout: 'POST' };
 
 export async function onRequest({ request, env }) {
