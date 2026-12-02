@@ -4,10 +4,12 @@ const kinds = {
   protected: ['ملف محمي', 'سجّل اسمًا محميًا للاستخدام داخل ويرو.', 'الاسم المطلوب'],
   royal: ['ملف ملكي', 'اطلب تفعيل ملف ملكي للاسم اللي تختاره.', 'الاسم المطلوب'],
   featured: ['ترقية غرفة للمميزة', 'اختَر غرفة من حسابك لطلب تمييزها.'],
-  master: ['تغيير كود الماستر العام', 'اختَر الغرفة اللي بدك تغيّر كود الماستر العام فيها.'],
+  master: ['تغيير كلمة مرور الماستر وكود الغرفة', 'اختَر الغرفة اللي بدك تولّد إلها كلمة مرور ماستر وكودًا جديدين.'],
   'root-name': ['إضافة اسم روت', 'أضف اسم روت عادي لإحدى غرفك.', 'اسم الروت'],
   'root-panel': ['إضافة لوحة روت', 'اطلب لوحة روت لإدارة إحدى غرفك.', 'اسم مستخدم اللوحة'],
   bundle: ['باقات التوفير', 'اختَر باقة تجمع اشتراك الغرفة والروت والأسماء المحمية والملكية.'],
+  renewal: ['تجديد اشتراك'],
+  'root-slots': ['إضافة خانات أسماء للوحة الروت'],
 };
 const needsRoom = new Set(['featured', 'master', 'root-name', 'root-panel']);
 const errors = { 'not-registered': 'هالبريد مالو حساب مسجّل لدى إدارة ويرو.', 'sign-in': 'تعذّر تسجيل الدخول. جرّب مرة ثانية.',
@@ -90,6 +92,7 @@ const roomPreviewLimits = {
   25: [100,35,40,75], 35: [100,45,50,100], 50: [100,60,75,150],
 };
 const checkoutReady = () => Array.isArray(account.countries) && account.countries.length > 0;
+const offerReady = product => checkoutReady() && (product.service!=='master'||product.rotatesMasterCredentials===true);
 function roomPreview(product) {
   if (product.service !== 'room' || product.roleLimits) return product;
   const masters = Number(/^room-(\d+)-/.exec(product.plan ?? '')?.[1]);
@@ -107,7 +110,8 @@ function drawSubscriptions() {
   ]);
   const timestamp = value => typeof value === 'number' ? value : Date.parse(value);
   const dateText = value => Number.isFinite(value) && value > 0 ? date(value) : 'غير مسجّل';
-  drawList('room-list', account.subscriptions ?? fallback, item => {
+  const items = account.subscriptions ?? fallback;
+  drawList('room-list', items, item => {
     const start = timestamp(item.startedAt), end = timestamp(item.expiresAt);
     const remaining = Number.isFinite(end) && end > 0 ?
       (end <= now ? 'منتهي' : quantity(Math.ceil((end - now) / 86400000)) + ' يوم') : 'غير متاح';
@@ -115,6 +119,172 @@ function drawSubscriptions() {
     const chip = (labels[item.kind] ?? 'اشتراك') + (item.enabled === false ? ' · موقوف' : '');
     return [title, chip, 'البداية ' + dateText(start) + ' · الانتهاء ' + dateText(end) + ' · المتبقي ' + remaining];
   }, 'ما في اشتراكات مرتبطة بحسابك بعد.');
+  const list = $('room-list');
+  for (const [index, item] of items.entries()) {
+    const row = list.children[index];
+    const imageName = item.kind==='protected'?'reg.png':item.kind==='royal'?'prem.png':null;
+    const title = row.querySelector('strong');
+    const isolated = element('bdi',item.name);
+    isolated.dir='auto';
+    title.replaceChildren(isolated);
+    if (item.roomName) {
+      const roomName=element('bdi',item.roomName);
+      roomName.dir='auto';
+      title.append(' · ',roomName);
+    }
+    if (imageName) {
+      const icon = element('img');
+      icon.src='/account/badges/'+imageName;
+      icon.alt='';
+      icon.className='subscription-badge';
+      title.prepend(icon);
+    }
+    if (!item.reference || item.enabled===false) continue;
+    const detail = element('details',undefined,'subscription-record');
+    const summary = element('summary');
+    const controls = element('div',undefined,'subscription-tools');
+    const output = element('div');
+    const status = element('p',undefined,'muted');
+    status.setAttribute('role','status');
+    const request = (action, extra={}) => api('subscription',{kind:item.kind,reference:item.reference,action,...extra});
+    const run = async (button, handler) => {
+      button.disabled=true;
+      status.textContent='';
+      try { await handler(); }
+      catch(error) {
+        const labels = {'renewal-unavailable':'معلومات الباقة أو تاريخ انتهائها غير متوفرين للتجديد التلقائي.',
+          'subscription-date-changed':'تغيّر تاريخ الاشتراك. تواصل مع الدعم لمراجعة الطلب.',
+          'subscription-unavailable':'الاشتراك غير متاح لهالإجراء.',
+          'root-slot-order-pending':'في طلب إضافة خانات قيد التنفيذ. افتح الخدمة مجددًا لمتابعته.',
+          'root-slot-limit':'تغيّر الحد المتاح للوحة. حدّث بيانات حسابي وجرّب مرة ثانية.',
+          'new-password-too-short':'كلمة المرور لازم تكون 6 خانات على الأقل.',
+          'strong-password-required':'كلمة مرور لوحة الروت لازم تكون 14 خانة على الأقل وتتضمن حروفًا وأرقامًا أو رموزًا.',
+          'invalid-password-character':'في رموز بكلمة المرور ما بيدعمها التطبيق.',
+          'root-linked-account-use-profile':'هالروت مرتبط بملف. غيّر كلمة مروره من الملف المرتبط.'};
+        status.textContent=labels[error.message]??errorText(error.message);
+      } finally { button.disabled=false; }
+    };
+    const action = (label, handler) => {
+      const button=element('button',label,'quiet');
+      button.type='button';
+      button.addEventListener('click',()=>{output.replaceChildren();status.textContent='';handler(button);});
+      controls.append(button);
+    };
+    if (imageName) action('البحث عن الملف في الغرف',button=>run(button,async()=>{
+      const result=await request('locate');
+      if (!result.rooms.length) status.textContent='الملف غير متصل حاليًا.';
+      else {
+        status.textContent='الغرف المفتوحة على الملف الآن';
+        const places=element('ul');
+        places.append(...result.rooms.map(room=>element('li',room)));
+        output.replaceChildren(places);
+      }
+    }));
+    if (item.kind!=='featured') action('تغيير كلمة المرور',()=>{
+      const form=element('form');
+      const label=element('label','كلمة المرور الجديدة');
+      const input=element('input');
+      input.type='password';
+      input.autocomplete='new-password';
+      input.required=true;
+      input.minLength=item.kind==='root-panel'?14:6;
+      input.maxLength=256;
+      label.append(input);
+      const button=element('button','موافق','primary');
+      button.type='submit';
+      form.append(label,button);
+      if(imageName || item.kind==='room') form.append(element('p',imageName?'سيبقى كود الملف بدون تغيير.':'سيبقى كود الغرفة بدون تغيير.','muted'));
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        run(button,async()=>{await request('password',{password:input.value});input.value='';output.replaceChildren();status.textContent='تم تغيير كلمة المرور.';});
+      });
+      output.replaceChildren(form);
+      input.focus();
+    });
+    if (item.kind==='root-panel' && Number.isInteger(item.maxNames)) action('إضافة اسم للوحة الروت',button=>run(button,async()=>{
+      const roomKey=item.roomKey;
+      const quote=await request('quote-slots',{roomKey});
+      const counter=element('div',undefined,'slot-counter');
+      counter.dir='ltr';
+      const minus=element('button','−','quiet'), plus=element('button','+','quiet');
+      minus.type=plus.type='button';
+      minus.setAttribute('aria-label','تقليل العدد');
+      plus.setAttribute('aria-label','زيادة العدد');
+      const count=element('output','0');
+      count.setAttribute('aria-label','عدد الخانات الإضافية');
+      const capacity=element('p');
+      const total=element('strong');
+      total.dir='ltr';
+      const confirm=element('button',quote.pendingQuantity?'متابعة إضافة الخانات':'تأكيد الشراء','primary');
+      confirm.type='button';
+      const operationId=crypto.randomUUID();
+      const busyTarget=quote.pendingQuantity>0;
+      let quantity=quote.pendingQuantity;
+      const update=()=>{
+        count.textContent=String(quantity);
+        total.textContent=money(quantity*quote.pricePerSlot);
+        capacity.textContent=busyTarget?'بعد اكتمال الطلب ستظهر السعة في لوحة الروت.':
+          'سعة اللوحة حاليًا '+quote.maxNames+' · بعد الإضافة '+(quote.maxNames+quantity);
+        minus.disabled=busyTarget||quantity===0;
+        plus.disabled=busyTarget||quantity>=quote.maxAdditional;
+        confirm.disabled=quantity===0||(!busyTarget&&quantity*quote.pricePerSlot>quote.balance);
+      };
+      minus.addEventListener('click',()=>{quantity--;update();});
+      plus.addEventListener('click',()=>{quantity++;update();});
+      confirm.addEventListener('click',()=>run(confirm,async()=>{
+        minus.disabled=plus.disabled=true;
+        try {
+          const result=await request('buy-slots',{roomKey,quantity,cents:quantity*quote.pricePerSlot,expectedMaxNames:quote.maxNames,operationId});
+          $('balance').textContent=money(result.balance);
+          account.balance=result.balance;
+          item.maxNames=result.maxNames;
+          const link=element('a','افتح لوحة الروت');
+          link.href='/root_panel/';
+          output.replaceChildren(element('p','صار بإمكانك إضافة '+result.maxNames+' أسماء في هذه اللوحة.'),link);
+          status.textContent='تمت إضافة الخانات.';
+          try {
+            account=await api('session');render();show('rooms');
+            message($('notice'),'تمت إضافة الخانات. السعة الجديدة للوحة '+result.maxNames+' أسماء.');
+          } catch {}
+        } catch(error) { update();throw error; }
+      }));
+      counter.append(minus,count,plus);
+      const totalRow=element('p',undefined,'total');
+      totalRow.append(element('span','الإجمالي'),total);
+      const room=element('bdi',item.roomName??roomKey), panel=element('bdi',item.name);
+      room.dir=panel.dir='auto';
+      const summary=element('p');
+      summary.append('الغرفة ',room,' · لوحة الروت ',panel);
+      output.replaceChildren(summary,element('p','سعر الخانة '+money(quote.pricePerSlot)),counter,capacity,totalRow,confirm);
+      update();
+    }));
+    if (item.renewalOffer) action(imageName?'تجديد الملف':'تجديد الاشتراك',button=>run(button,async()=>{
+      const quote=await request('quote');
+      const confirm=element('button',quote.pending?'متابعة التجديد':'تأكيد التجديد','primary');
+      confirm.type='button';
+      const information=element('p','التجديد لمدة سنة · '+money(quote.cents)+' · ينتهي في '+date(quote.expiresAt));
+      const operationId=crypto.randomUUID();
+      confirm.addEventListener('click',()=>run(confirm,async()=>{
+        const result=await request('renew',{operationId,cents:quote.cents,expiresAt:quote.expiresAt});
+        row.querySelector('small').textContent='الانتهاء '+date(result.expiresAt)+' · المتبقي '+
+          quantity(Math.ceil((result.expiresAt-Date.now())/86400000))+' يوم';
+        account.balance=result.balance;
+        $('balance').textContent=money(result.balance);
+        status.textContent='تم تجديد الاشتراك.';
+        output.replaceChildren();
+        try {
+          account=await api('session'); render(); show('rooms');
+          message($('notice'),'تم تجديد الاشتراك لمدة سنة.');
+        }
+        catch {}
+      }));
+      output.replaceChildren(information,confirm);
+    }));
+    if (!controls.childElementCount) continue;
+    row.replaceWith(detail);
+    summary.append(row);
+    detail.append(summary,controls,output,status);
+  }
 }
 const regions = new Intl.DisplayNames(['ar'], { type: 'region' });
 const countryIso = country => country.iso || (/^(China|الصين)$/i.test(country.name.trim()) ? 'CN' : '');
@@ -205,8 +375,8 @@ function selectOffer(product) {
   $('plan-details').replaceChildren(...details.map(text => element('li', text)));
   $('plan-details').hidden = !details.length;
   $('total').textContent = money(product.cents);
-  $('submit-order').disabled = !checkoutReady() || product.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
-  message($('order-error'), !checkoutReady() ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
+  $('submit-order').disabled = !offerReady(product) || product.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
+  message($('order-error'), !offerReady(product) ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
     product.cents > account.balance ? errors['insufficient-credit'] :
     productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
 }
@@ -409,8 +579,11 @@ function showReceipt(receipt) {
   if (receipt.panel) append('تم إضافة لوحة الروت بنجاح', [['اسم مالك اللوحة',receipt.panel.name],['كلمة مرور لوحة الروت',receipt.panel.password]],
     'افتح رابط لوحة الروت وسجّل الدخول بالبيانات، وبعدها أضف الأسماء اللي بدك ياها لغرفتك.', receipt.panel.url);
   if (receipt.root) append('تم إضافة اسم الروت بنجاح', [['اسم الروت',receipt.root.name],['كلمة المرور',receipt.root.password]], 'احتفظ ببيانات الدخول.');
-  if (receipt.master) append('تم تغيير كود الماستر العام', [['اسم الغرفة',receipt.master.roomName],['كود الغرفة الجديد',receipt.master.code]],
-    'احتفظ بالكود الجديد. كلمة مرور الماستر العامة الحالية بتضل صالحة.');
+  if (receipt.master) {
+    const data=receipt.master, credentials=data.password?[['اسم المستخدم',data.username],['كلمة مرور الماستر الجديدة',data.password]]:[];
+    append(data.password?'تم تغيير بيانات الماستر العام':'تم تغيير كود الماستر العام',
+      [['اسم الغرفة',data.roomName],...credentials,['كود الغرفة الجديد',data.code]],'احتفظ بالبيانات الجديدة بمكان آمن.');
+  }
   if (receipt.featured) append('تم تمييز الغرفة', [['اسم الغرفة',receipt.featured.roomName],['صالح حتى',date(receipt.featured.expiresAt)]]);
   for (const profile of receipt.profiles ?? []) append(profile.kind === 'premium' ? 'تم إضافة ملف ملكي' : 'تم إضافة ملف محمي',
     [['اسم المستخدم',profile.name],['كلمة المرور',profile.password],['كود الاسم',profile.code],['صالح حتى',date(profile.expiresAt)]],
@@ -466,7 +639,7 @@ $('order-dialog').addEventListener('cancel', event => { if ($('submit-order').da
 $('order-form').addEventListener('submit', async event => {
   event.preventDefault();
   const button = $('submit-order');
-  if (!selection || button.disabled || !checkoutReady()) return;
+  if (!selection || button.disabled || !offerReady(selection)) return;
   const fields = [...$('plan-inputs').querySelectorAll('[data-answer]')];
   if (fields.some(field => field.dataset.answer === 'country' && !field.value)) {
     message($('order-error'), errors['checkout-country-required']);
