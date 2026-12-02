@@ -27,6 +27,11 @@ dialog{width:min(29rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);bor
 #room-list .record[data-kind] { border-inline-start:3px solid var(--subscription-color); }
 #room-list .record[data-kind] .status { background:var(--subscription-bg); color:var(--subscription-color); font-weight:700; }
 #room-list .record[data-kind] strong { min-width:0; overflow-wrap:anywhere; }
+.subscription-dates { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.42rem; margin:.45rem 0 0; }
+.subscription-dates > div { background:#f2f6f3; padding:.48rem; border-radius:.65rem; }
+.subscription-dates dt { color:var(--muted); font-size:.82rem; }
+.subscription-dates dd { margin:0; font-size:.95rem; font-weight:700; overflow-wrap:anywhere; }
+@media(max-width:23rem) { .subscription-dates { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .subscription-credentials { display:grid; gap:.5rem; padding:.65rem; margin:.65rem 0; border:1px solid #708a7e55; border-radius:.75rem; }
 .subscription-credentials[hidden] { display:none; }
 .subscription-credential { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .65rem; }
