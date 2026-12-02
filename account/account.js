@@ -8,8 +8,10 @@ const kinds = {
   'root-name': ['إضافة اسم روت', 'أضف اسم روت عادي لإحدى غرفك.', 'اسم الروت'],
   'root-panel': ['إضافة لوحة روت', 'اطلب لوحة روت لإدارة إحدى غرفك.', 'اسم مستخدم اللوحة'],
   bundle: ['باقات التوفير', 'اختَر باقة تجمع اشتراك الغرفة والروت والأسماء المحمية والملكية.'],
-  renewal: ['تجديد اشتراك'],
-  'root-slots': ['إضافة خانات أسماء للوحة الروت'],
+};
+const subscriptionOrderLabels = {
+  renewal: 'تجديد اشتراك',
+  'root-slots': 'إضافة خانات أسماء للوحة الروت',
 };
 const needsRoom = new Set(['featured', 'master', 'root-name', 'root-panel']);
 const errors = { 'not-registered': 'هالبريد مالو حساب مسجّل لدى إدارة ويرو.', 'sign-in': 'تعذّر تسجيل الدخول. جرّب مرة ثانية.',
@@ -22,6 +24,8 @@ const errors = { 'not-registered': 'هالبريد مالو حساب مسجّل 
   'withdrawal-unavailable': 'تقديم طلبات السحب غير متاح حاليًا. جرّب مرة ثانية.',
   'no-gift-balance': 'ما في رصيد هدايا متاح للتحويل.',
   'no-gems': 'ما في جواهر متاحة للتحويل.',
+  'invalid-conversion-amount': 'أدخل مبلغًا صالحًا ضمن الرصيد المتاح.',
+  'renewal-term-pending': 'في تجديد قيد التنفيذ لمدة مختلفة. اختَر نفس المدة لمتابعته.',
   'profile-not-owned': 'هالملف ما عاد مرتبط بحسابك.',
   'wallet-balance-changed': 'تغيّر الرصيد. حدّث الصفحة وشوف المبلغ الجديد قبل ما تعيد التحويل.',
   'checkout-room-taken': 'عذرًا، اسم الغرفة غير متاح لأن في غرفة مسجّلة بنفس الاسم أو باسم مشابه.',
@@ -122,7 +126,9 @@ function drawSubscriptions() {
   const list = $('room-list');
   for (const [index, item] of items.entries()) {
     const row = list.children[index];
+    row.dataset.kind = item.kind;
     const imageName = item.kind==='protected'?'reg.png':item.kind==='royal'?'prem.png':null;
+    const iconName = imageName ?? ({room:'room.png',featured:'featured.png'})[item.kind];
     const title = row.querySelector('strong');
     const isolated = element('bdi',item.name);
     isolated.dir='auto';
@@ -132,9 +138,9 @@ function drawSubscriptions() {
       roomName.dir='auto';
       title.append(' · ',roomName);
     }
-    if (imageName) {
+    if (iconName) {
       const icon = element('img');
-      icon.src='/account/badges/'+imageName;
+      icon.src='/account/badges/'+iconName;
       icon.alt='';
       icon.className='subscription-badge';
       title.prepend(icon);
@@ -147,6 +153,52 @@ function drawSubscriptions() {
     const status = element('p',undefined,'muted');
     status.setAttribute('role','status');
     const request = (action, extra={}) => api('subscription',{kind:item.kind,reference:item.reference,action,...extra});
+    const credentials = element('div',undefined,'subscription-credentials');
+    const hasCredentials = Boolean(imageName || item.kind==='room');
+    detail.dataset.kind = item.kind;
+    credentials.hidden = true;
+    let credentialsGeneration = 0;
+    async function loadCredentials() {
+      const generation = ++credentialsGeneration;
+      credentials.replaceChildren();
+      credentials.hidden = !detail.open || !hasCredentials;
+      if (credentials.hidden) return;
+      credentials.append(element('p','جارٍ تحميل بيانات الدخول…','muted'));
+      let data;
+      try { data = await request('credentials'); }
+      catch (error) {
+        if (generation === credentialsGeneration)
+          credentials.replaceChildren(element('p',errorText(error.message),'muted'));
+        return;
+      }
+      if (generation !== credentialsGeneration || !detail.open) return;
+      const feedback = element('p',undefined,'muted');
+      feedback.setAttribute('role','status');
+      const forRoom = item.kind==='room';
+      const pairs = [
+        ['اسم المستخدم',forRoom ? 'master' : item.name],
+        [forRoom ? 'كلمة مرور الماستر' : 'كلمة مرور الملف',data.password],
+        [forRoom ? 'كود الغرفة' : 'كود الملف',data.code],
+      ];
+      credentials.replaceChildren(...pairs.map(([label,value]) => {
+        const line = element('div',undefined,'subscription-credential');
+        const shown = element('bdi',value ?? 'غير متاح للاسترجاع');
+        shown.dir = 'auto';
+        line.append(element('strong',label),shown);
+        if (value !== null && value !== undefined) {
+          const copy = element('button','نسخ','quiet');
+          copy.type = 'button';
+          copy.setAttribute('aria-label','نسخ '+label);
+          copy.addEventListener('click',async () => {
+            try { await navigator.clipboard.writeText(value); feedback.textContent='تم نسخ '+label+'.'; }
+            catch { feedback.textContent='تعذّر النسخ التلقائي. تقدر تحدد القيمة وتنسخها يدويًا.'; }
+          });
+          line.append(copy);
+        }
+        return line;
+      }),feedback);
+    }
+    detail.addEventListener('toggle',() => { void loadCredentials(); });
     const run = async (button, handler) => {
       button.disabled=true;
       status.textContent='';
@@ -193,10 +245,10 @@ function drawSubscriptions() {
       const button=element('button','موافق','primary');
       button.type='submit';
       form.append(label,button);
-      if(imageName || item.kind==='room') form.append(element('p',imageName?'سيبقى كود الملف بدون تغيير.':'سيبقى كود الغرفة بدون تغيير.','muted'));
+      if(hasCredentials) form.append(element('p',imageName?'تغيير كلمة المرور لا يغيّر كود الملف.':'تغيير كلمة مرور الماستر لا يغيّر كود الغرفة.','muted'));
       form.addEventListener('submit',event=>{
         event.preventDefault();
-        run(button,async()=>{await request('password',{password:input.value});input.value='';output.replaceChildren();status.textContent='تم تغيير كلمة المرور.';});
+        run(button,async()=>{await request('password',{password:input.value});input.value='';output.replaceChildren();status.textContent='تم تغيير كلمة المرور.';await loadCredentials();});
       });
       output.replaceChildren(form);
       input.focus();
@@ -258,14 +310,29 @@ function drawSubscriptions() {
       output.replaceChildren(summary,element('p','سعر الخانة '+money(quote.pricePerSlot)),counter,capacity,totalRow,confirm);
       update();
     }));
-    if (item.renewalOffer) action(imageName?'تجديد الملف':'تجديد الاشتراك',button=>run(button,async()=>{
-      const quote=await request('quote');
+    if (item.renewalOffer) action(imageName && ['protected','royal'].includes(item.kind)?'تجديد الملف':'تجديد الاشتراك',button=>{
+      const terms = item.kind === 'room' ? (item.renewalMonths ?? [12]) : [12];
+      const duration = element('select');
+      duration.replaceChildren(...terms.map(months => new Option(term(months), months)));
+      const label = element('label','مدة التجديد');
+      label.append(duration);
+      const offer = element('div');
+      const load = () => run(button, async () => {
+      const months = Number(duration.value);
+      offer.replaceChildren();
+      duration.disabled = true;
+      let quote;
+      try { quote = await request('quote',{months}); }
+      finally { duration.disabled = terms.length === 1; }
       const confirm=element('button',quote.pending?'متابعة التجديد':'تأكيد التجديد','primary');
       confirm.type='button';
-      const information=element('p','التجديد لمدة سنة · '+money(quote.cents)+' · ينتهي في '+date(quote.expiresAt));
+      const information=element('p','التجديد لمدة '+term(months)+' · '+money(quote.cents)+' · ينتهي في '+date(quote.expiresAt));
       const operationId=crypto.randomUUID();
       confirm.addEventListener('click',()=>run(confirm,async()=>{
-        const result=await request('renew',{operationId,cents:quote.cents,expiresAt:quote.expiresAt});
+        duration.disabled = true;
+        let result;
+        try { result=await request('renew',{operationId,months,cents:quote.cents,expiresAt:quote.expiresAt}); }
+        finally { duration.disabled = terms.length === 1; }
         row.querySelector('small').textContent='الانتهاء '+date(result.expiresAt)+' · المتبقي '+
           quantity(Math.ceil((result.expiresAt-Date.now())/86400000))+' يوم';
         account.balance=result.balance;
@@ -274,16 +341,20 @@ function drawSubscriptions() {
         output.replaceChildren();
         try {
           account=await api('session'); render(); show('rooms');
-          message($('notice'),'تم تجديد الاشتراك لمدة سنة.');
+          message($('notice'),'تم تجديد الاشتراك لمدة '+term(months)+'.');
         }
         catch {}
       }));
-      output.replaceChildren(information,confirm);
-    }));
+      offer.replaceChildren(information,confirm);
+      });
+      output.replaceChildren(label,offer);
+      duration.addEventListener('change',load);
+      load();
+    });
     if (!controls.childElementCount) continue;
     row.replaceWith(detail);
     summary.append(row);
-    detail.append(summary,controls,output,status);
+    detail.append(summary,credentials,controls,output,status);
   }
 }
 const regions = new Intl.DisplayNames(['ar'], { type: 'region' });
@@ -374,11 +445,40 @@ function selectOffer(product) {
     ...Object.entries(roleNames).map(([key, label]) => label + ' · ' + product.roleLimits[key]));
   $('plan-details').replaceChildren(...details.map(text => element('li', text)));
   $('plan-details').hidden = !details.length;
-  $('total').textContent = money(product.cents);
-  $('submit-order').disabled = !offerReady(product) || product.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
-  message($('order-error'), !offerReady(product) ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
-    product.cents > account.balance ? errors['insufficient-credit'] :
-    productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
+  const extra = $('order-extras');
+  extra.replaceChildren();
+  const updateTotal = () => {
+    $('total').textContent = money(selection.cents);
+    $('submit-order').disabled = !offerReady(product) || selection.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
+    message($('order-error'), !offerReady(product) ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
+      selection.cents > account.balance ? errors['insufficient-credit'] :
+      productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
+  };
+  if (product.service === 'root-panel' && account.walletAmounts) {
+    let extraSlots = 0;
+    const counter = element('div',undefined,'slot-counter');
+    counter.dir = 'ltr';
+    const minus = element('button','−','quiet'), plus = element('button','+','quiet'), count = element('output','3');
+    minus.type = plus.type = 'button';
+    minus.disabled = true;
+    minus.setAttribute('aria-label','تقليل عدد الأسماء');
+    plus.setAttribute('aria-label','زيادة عدد الأسماء');
+    const change = delta => {
+      if ($('submit-order').dataset.busy) return;
+      extraSlots += delta;
+      selection = { ...product, extraSlots, cents: product.cents + extraSlots * 2500 };
+      operationId = crypto.randomUUID();
+      count.textContent = String(3 + extraSlots);
+      minus.disabled = extraSlots === 0;
+      plus.disabled = extraSlots >= 997;
+      updateTotal();
+    };
+    minus.addEventListener('click',() => change(-1));
+    plus.addEventListener('click',() => change(1));
+    counter.append(minus,count,plus);
+    extra.append(element('p','عدد الأسماء · كل خانة إضافية بـ '+money(2500)),counter);
+  }
+  updateTotal();
 }
 
 function openOrder(products) {
@@ -401,6 +501,7 @@ function clearOffer() {
   $('room-select').required = false;
   $('order-name').required = false;
   $('plan-inputs').replaceChildren();
+  $('order-extras').replaceChildren();
   $('total').textContent = '—';
   $('submit-order').disabled = true;
   message($('order-error'), '');
@@ -417,7 +518,7 @@ function render() {
   $('gift-balance').textContent = Number.isSafeInteger(gifts?.balance) ? money(gifts.balance) : 'غير متاح';
   $('withdrawal-minimum').textContent = money(gifts?.minimum ?? 10000);
   $('start-withdrawal').disabled = !Number.isSafeInteger(gifts?.balance);
-  const canConvert = Boolean(account.services && gifts?.balance > 0 && !walletActionBusy);
+  const canConvert = Boolean(account.services && account.walletAmounts && gifts?.balance > 0 && !walletActionBusy);
   $('convert-gems').disabled = !canConvert;
   $('convert-points').disabled = !canConvert;
   $('gift-account-balances').hidden = !account.services;
@@ -426,7 +527,7 @@ function render() {
   $('gift-gems').disabled = !(gifts?.gems > 0);
   $('gem-deposit-history').hidden = !gifts?.gemDeposits?.length;
   const deposits = { pending: 'قيد التحويل', sent: 'تم التحويل', rejected: 'تم ردّ الجواهر للمحفظة' };
-  drawList('gem-deposit-list', gifts?.gemDeposits ?? [], item => [item.username + ' · ' + quantity(item.gems), deposits[item.status], date(item.created)], '');
+  drawList('gem-deposit-list', gifts?.gemDeposits ?? [], item => [item.username + ' · ' + quantity(item.gems), item.status==='rejected'?'تم ردّ القيمة إلى مصدرها':deposits[item.status], date(item.created)], '');
   const withdrawalStates = { pending: 'قيد المتابعة', paid: 'تم التحويل', rejected: 'مرفوض / تم ردّ الرصيد' };
   drawList('withdrawal-list', gifts?.withdrawals ?? [], item => [money(item.cents), withdrawalStates[item.status], date(item.created)], 'ما في طلبات سحب بعد.');
   showPortal(portal ?? (page.get('view') === 'gifts' || !account.services ? 'gifts' : 'account'));
@@ -445,9 +546,17 @@ function render() {
     tile.append(button);
     return tile;
   }));
+  if (account.walletAmounts) {
+    const tile = element('article', undefined, 'tile');
+    const convert = element('button','تفاصيل التحويل');
+    convert.type = 'button';
+    convert.addEventListener('click', () => openConversion('purchase'));
+    tile.append(element('h3','تحويل الرصيد إلى جواهر'),element('p','حوّل جزءًا من رصيدك الشرائي إلى جواهر في ملف تختاره.'),convert);
+    $('service-grid').append(tile);
+  }
   drawSubscriptions();
   const statuses = { pending: 'قيد التنفيذ', completed: 'مكتمل', refunded: 'تم ردّ الرصيد' };
-  drawList('order-list', account.orders, order => [[order.planLabel ?? kinds[order.service]?.[0] ?? 'طلب سابق', term(order.months), order.name].filter(Boolean).join(' · '), statuses[order.status], `${date(order.created)} · ${money(order.cents)}${order.reference ? ` · ${order.reference}` : ''}`], 'ما عندك طلبات بعد.');
+  drawList('order-list', account.orders, order => [[order.planLabel ?? subscriptionOrderLabels[order.service] ?? kinds[order.service]?.[0] ?? 'طلب سابق', term(order.months), order.name].filter(Boolean).join(' · '), statuses[order.status], `${date(order.created)} · ${money(order.cents)}${order.reference ? ` · ${order.reference}` : ''}`], 'ما عندك طلبات بعد.');
   account.orders.forEach((order, index) => {
     if (!order.automatic || order.status !== 'pending') return;
     const retry = element('button','متابعة تنفيذ الطلب','quiet');
@@ -461,7 +570,10 @@ function render() {
     $('order-list').children[index].append(retry);
   });
   const entries = { credit: 'إضافة رصيد', purchase: 'طلب خدمة', refund: 'استرجاع رصيد', 'gift-points': 'تحويل من محفظة الهدايا' };
-  drawList('ledger-list', account.ledger, item => [entries[item.action], money(item.cents), date(item.created)], 'ما في حركات رصيد بعد.');
+  drawList('ledger-list', account.ledger, item => [
+    item.reference==='profile-gems' && item.action==='purchase' ? 'تحويل الرصيد إلى جواهر' : entries[item.action],
+    money(item.cents), date(item.created)
+  ], 'ما في حركات رصيد بعد.');
 }
 
 function showPortal(which) {
@@ -478,25 +590,81 @@ function showPortal(which) {
 $('portal-account').addEventListener('click', () => showPortal('account'));
 $('portal-gifts').addEventListener('click', () => showPortal('gifts'));
 $('gift-points').addEventListener('click', () => { showPortal('account'); show('services'); });
-async function convertWallet(mode) {
-  if (walletActionBusy || !account?.services) return;
-  const amount = account.gifts.balance;
-  const destination = mode === 'gems' ? quantity(Math.floor(amount / 10)) + ' جوهرة' : 'رصيد شرائي بنفس القيمة';
-  if (!window.confirm('تحويل ' + money(amount) + ' إلى ' + destination + '؟')) return;
-  walletActionBusy = true;
-  render();
-  message($('gift-notice'), '');
-  try {
-    if (conversionOperation?.mode !== mode) conversionOperation = { mode, id: crypto.randomUUID() };
-    const result = await api('wallet-convert', { mode, operationId: conversionOperation.id, expectedCents: amount });
-    conversionOperation = undefined;
-    message($('gift-notice'), 'تم تحويل الرصيد إلى ' + (mode === 'gems' ? quantity(result.gems) + ' جوهرة.' : 'رصيد شرائي بقيمة ' + money(result.cents) + '.'));
-    account = await api('session');
-  } catch (error) { message($('gift-notice'), errors[error.message] ?? errors['account-unavailable']); }
-  finally { walletActionBusy = false; render(); }
+const conversionDialog = $('conversion-dialog');
+let conversionMode;
+function conversionValues() {
+  const value = $('conversion-amount').value;
+  const points = conversionMode === 'points';
+  const cents = points && /^\d+(\.\d{1,2})?$/.test(value) ? Math.round(Number(value)*100) :
+    !points && /^\d+$/.test(value) ? Number(value)*10 : 0;
+  const balance = conversionMode==='purchase' ? account.balance : account.gifts.balance;
+  return { cents, balance, valid:Number.isSafeInteger(cents) && cents>0 && cents<=balance && (points || cents<=10_000_000) };
 }
-$('convert-gems').addEventListener('click', () => void convertWallet('gems'));
-$('convert-points').addEventListener('click', () => void convertWallet('points'));
+function updateConversion() {
+  const {cents,valid} = conversionValues();
+  const profile = $('conversion-profile').value;
+  $('submit-conversion').disabled = walletActionBusy || !valid || (conversionMode==='purchase' && !profile);
+  $('conversion-preview').textContent = valid ? 'سيتم تحويل '+money(cents)+' إلى '+
+    (conversionMode==='points' ? money(cents)+' رصيد شرائي.' : quantity(cents/10)+' جوهرة.') : '';
+}
+function openConversion(mode) {
+  if (walletActionBusy || !account?.services || !account.walletAmounts) return;
+  conversionMode = mode;
+  const purchase = mode === 'purchase', points = mode === 'points';
+  $('conversion-form').reset();
+  $('conversion-title').textContent = points ? 'تحويل الرصيد إلى نقاط شراء' : 'تحويل الرصيد إلى جواهر';
+  $('conversion-balance').textContent = 'رصيدك المتاح '+money(purchase ? account.balance : account.gifts.balance);
+  $('conversion-unit').textContent = points ? 'المبلغ المراد تحويله بالدولار' : 'عدد الجواهر';
+  const input = $('conversion-amount');
+  input.min = input.step = points ? '0.01' : '1';
+  input.inputMode = points ? 'decimal' : 'numeric';
+  $('conversion-profile-field').hidden = !purchase;
+  const profile = $('conversion-profile');
+  profile.required = purchase;
+  profile.replaceChildren(new Option('اختَر الملف',''),...(account.gifts.profiles ?? []).map(item =>
+    new Option(item.name+(item.kind==='premium'?' · ملكي':' · محمي'),item.id)));
+  message($('conversion-error'),purchase && !account.gifts.profiles?.length ? 'ما في ملف محمي أو ملكي مرتبط بحسابك.' : '');
+  updateConversion();
+  conversionDialog.showModal();
+}
+$('conversion-form').addEventListener('input',updateConversion);
+$('cancel-conversion').addEventListener('click',() => { if (!walletActionBusy) conversionDialog.close(); });
+conversionDialog.addEventListener('cancel',event => { if (walletActionBusy) event.preventDefault(); });
+$('conversion-form').addEventListener('submit',async event => {
+  event.preventDefault();
+  if ($('submit-conversion').disabled) return;
+  const mode = conversionMode;
+  const {cents,balance} = conversionValues();
+  const profileId = mode==='purchase' ? $('conversion-profile').value : '';
+  const signature = JSON.stringify([mode,cents,profileId]);
+  if (conversionOperation?.signature !== signature)
+    conversionOperation = { signature, id: crypto.randomUUID() };
+  const operationId = conversionOperation.id;
+  walletActionBusy = true;
+  updateConversion();
+  message($('conversion-error'),'');
+  try {
+    const result = mode==='purchase' ?
+      await api('gem-deposit',{fromPurchase:true,quantity:cents/10,profileId,operationId}) :
+      await api('wallet-convert',{mode,operationId,amountCents:cents,expectedCents:balance});
+    conversionOperation = undefined;
+    conversionDialog.close();
+    try { account = await api('session'); } catch {}
+    const delivered = account.gifts.gemDeposits?.find(item => item.id===result.id)?.status ?? result.status;
+    const feedback = mode==='purchase' ?
+      delivered==='sent' ? 'تم تأكيد التحويل وإضافة الجواهر للملف.' :
+      delivered==='rejected' ? 'تعذّر التحويل وتم ردّ المبلغ لرصيدك الشرائي.' : 'تم تسجيل التحويل. تابع حالته في محفظة الهدايا ضمن تحويلات الجواهر.' :
+      'تم تحويل الرصيد إلى '+(mode==='gems' ? quantity(result.gems)+' جوهرة.' : 'رصيد شرائي بقيمة '+money(result.cents)+'.');
+    message($(mode==='purchase'?'notice':'gift-notice'),feedback);
+  } catch (error) { message($('conversion-error'),errorText(error.message)); }
+  finally {
+    walletActionBusy = false;
+    if (conversionDialog.open) updateConversion();
+    else render();
+  }
+});
+$('convert-gems').addEventListener('click', () => openConversion('gems'));
+$('convert-points').addEventListener('click', () => openConversion('points'));
 const gemDialog = $('gem-deposit-dialog');
 $('gift-gems').addEventListener('click', () => {
   const { profiles, gems } = account.gifts;
@@ -576,7 +744,7 @@ function showReceipt(receipt) {
       ['اسم المستخدم',room.username],['كلمة مرور الماستر العام',room.password],['كود الغرفة',room.code]],
       'كود الغرفة يُستخدم لتغيير كلمة مرور الماستر العام من داخل الغرفة. احتفظ به ولا تشاركه. عند فقدانه، تُصدر كودًا جديدًا عبر خدمة تغيير الكود المدفوعة.');
   }
-  if (receipt.panel) append('تم إضافة لوحة الروت بنجاح', [['اسم مالك اللوحة',receipt.panel.name],['كلمة مرور لوحة الروت',receipt.panel.password]],
+  if (receipt.panel) append('تم إضافة لوحة الروت بنجاح', [['اسم مالك اللوحة',receipt.panel.name],['كلمة مرور لوحة الروت',receipt.panel.password],['عدد الأسماء',receipt.panel.maxNames]],
     'افتح رابط لوحة الروت وسجّل الدخول بالبيانات، وبعدها أضف الأسماء اللي بدك ياها لغرفتك.', receipt.panel.url);
   if (receipt.root) append('تم إضافة اسم الروت بنجاح', [['اسم الروت',receipt.root.name],['كلمة المرور',receipt.root.password]], 'احتفظ ببيانات الدخول.');
   if (receipt.master) {
@@ -651,7 +819,7 @@ $('order-form').addEventListener('submit', async event => {
   $('plan-select').disabled = true;
   message($('order-error'), '');
   try {
-    const result = await api('order', { operationId, service: selection.service, cents: selection.cents, units: selection.units,
+    const result = await api('order', { operationId, service: selection.service, cents: selection.cents, units: selection.units, extraSlots: selection.extraSlots,
       plan: selection.plan, answers: fields.map(input => input.value),
       room: productNeedsRoom(selection) ? $('room-select').value : '', name: $('order-name').value });
     await finishOrder(result);
