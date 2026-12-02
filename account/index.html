@@ -8,7 +8,7 @@
   <title>حسابي | Wero</title>
   <link rel="icon" href="/assets/wero-icon.png">
   <link rel="stylesheet" href="/account/account.css">
-  <script src="/account/account.js" type="module"></script>
+  <script src="/account/account.js?v=room-catalog-1" type="module"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner"><a class="brand" href="/" aria-label="موقع ويرو"><img src="/assets/wero-icon.png" alt="" width="37" height="37"><b dir="ltr">Wero<span>.</span></b></a><a id="exit" href="/">الموقع الرئيسي</a></div></header>
@@ -59,9 +59,9 @@
         <div><h1 id="account-title">حسابي</h1><p id="greeting"></p><p id="email" dir="ltr"></p></div>
         <div class="wallet"><span>الرصيد الشرائي المتاح</span><strong id="balance" dir="ltr"></strong><button class="quiet" type="button" data-view="activity">سجلّ الرصيد</button></div>
       </section>
-      <nav class="tabs" aria-label="أقسام حسابي"><button type="button" data-view="services" aria-current="page">الخدمات</button><button type="button" data-view="rooms">غرفي</button><button type="button" data-view="activity">الطلبات والرصيد</button></nav>
+      <nav class="tabs" aria-label="أقسام حسابي"><button type="button" data-view="services" aria-current="page">الخدمات</button><button type="button" data-view="rooms">اشتراكي</button><button type="button" data-view="activity">الطلبات والرصيد</button></nav>
       <section id="services" class="section"><div class="heading"><h2>خدمات ويرو</h2><p>اختَر الخدمة وشوف تفاصيلها وسعرها قبل تأكيد طلبك. <a class="support" href="/prices/">قائمة الأسعار الرسمية</a></p></div><div id="service-grid" class="grid"></div></section>
-      <section id="rooms" class="section" hidden><div class="heading"><h2>غرفي</h2><p>بتظهر هون الغرف المرتبطة ببريد حسابك.</p></div><div id="room-list" class="list"></div></section>
+      <section id="rooms" class="section" hidden><div class="heading"><h2>اشتراكي</h2><p>خدماتك المرتبطة ببريد حسابك ومواعيد انتهائها.</p></div><div id="room-list" class="list"></div></section>
       <section id="activity" class="section" hidden><div class="heading"><h2>طلباتي</h2><p>تابع حالة التنفيذ، وبتشوف أي مبلغ مرتجع في سجلّ الرصيد.</p></div><div id="order-list" class="list"></div><div class="heading ledger-heading"><h2>سجلّ الرصيد</h2></div><div id="ledger-list" class="list"></div></section>
       </div>
     </div>

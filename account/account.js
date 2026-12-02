@@ -85,11 +85,65 @@ function drawList(id, items, describe, empty) {
 const term = months => ({ 3: '3 أشهر', 6: '6 أشهر', 12: 'سنة' })[months] ?? '';
 const productNeedsRoom = product => product.needsRoom ?? needsRoom.has(product.service);
 const roleNames = { master: 'عدد الماستر', superadmin: 'عدد السوبر أدمن', admin: 'عدد الأدمن', member: 'عدد الممبر' };
+const roomPreviewLimits = {
+  5: [25,5,5,5], 10: [25,10,10,10], 15: [100,25,30,50],
+  25: [100,35,40,75], 35: [100,45,50,100], 50: [100,60,75,150],
+};
+const checkoutReady = () => Array.isArray(account.countries) && account.countries.length > 0;
+function roomPreview(product) {
+  if (product.service !== 'room' || product.roleLimits) return product;
+  const masters = Number(/^room-(\d+)-/.exec(product.plan ?? '')?.[1]);
+  if (!roomPreviewLimits[masters]) return product;
+  const [capacity, superadmin, admin, member] = roomPreviewLimits[masters];
+  return {...product, capacity, roleLimits:{master:masters,superadmin,admin,member},
+    fields:['اسم الغرفة','اسم مالك الغرفة','الدولة']};
+}
+function drawSubscriptions() {
+  const now = Date.now();
+  const labels = { room:'غرفة', featured:'مميزة', protected:'ملف محمي', royal:'ملف ملكي',
+    'root-panel':'لوحة روت', 'root-name':'اسم روت' };
+  const fallback = account.rooms.flatMap(room => [
+    {...room, kind:'room'}, ...(room.featured ? [{name:room.name, kind:'featured'}] : []),
+  ]);
+  const timestamp = value => typeof value === 'number' ? value : Date.parse(value);
+  const dateText = value => Number.isFinite(value) && value > 0 ? date(value) : 'غير مسجّل';
+  drawList('room-list', account.subscriptions ?? fallback, item => {
+    const start = timestamp(item.startedAt), end = timestamp(item.expiresAt);
+    const remaining = Number.isFinite(end) && end > 0 ?
+      (end <= now ? 'منتهي' : quantity(Math.ceil((end - now) / 86400000)) + ' يوم') : 'غير متاح';
+    const title = item.roomName ? item.name + ' · ' + item.roomName : item.name;
+    const chip = (labels[item.kind] ?? 'اشتراك') + (item.enabled === false ? ' · موقوف' : '');
+    return [title, chip, 'البداية ' + dateText(start) + ' · الانتهاء ' + dateText(end) + ' · المتبقي ' + remaining];
+  }, 'ما في اشتراكات مرتبطة بحسابك بعد.');
+}
 const regions = new Intl.DisplayNames(['ar'], { type: 'region' });
-const countryName = country => country.iso ? regions.of(country.iso) : country.name;
-function countryField(title) {
+const countryIso = country => country.iso || (/^(China|الصين)$/i.test(country.name.trim()) ? 'CN' : '');
+const countryName = country => countryIso(country) ? regions.of(countryIso(country)) : country.name;
+const embeddedPickerIcons = {"cn":"iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAABI1BMVEUAAADoHCfUGybYHCfoHCfrHyroHCfXGifnHCfjICDZHx/XGyjcFSvWHSfoHCfVHCfUHCfoHCfUGyboHCfWHCfoHCjWHSfWHCboHCbWHCbWGifVGijoGyjWGyfpHSbXHCjnGyfYHynpHSjZHCbXGyfnHSfoHCfcHyroFy7WGyfnGyfoHCfUGyf/4SzvX2fYHCfbGyflGyfiHCf90Sv0hSrxbCn8ySv1iSrzeinpHyjpJjH+2CvsOijvXGTuWGDqLznycCnxZSnpIin7wiv7uivuTCjtSCjtRCjeHCftSFHsQEn6tCv5qivwXynvVCjsPSfqJyfrNkD4pir0fynqLif/5mP/4Cz/3yz5rir1jyrydmfxbFvtUVr2m1j/5EL3nCvvWCg+B6d5AAAAK3RSTlMA+/vGwxikQz8PCNMMGvHx7u3i4MvIxLizppx/endyWlZKRxuql9EYC6mW55BWQwAAAzVJREFUWMPNltdW6kAUhiFEFAEbIooggvWcvWMChA6CgKhYsJfT3/8pTohxJpNJMXd+FywWi//PbjPZga/LYSETTiaWg8HlRDKcKRz6U89siUFgCIpbM5+Wz60TNeOxPvc5uQiOiN4WM2FwJeyRyPYCQL87/nXcOe6CLQvbLvL5PYDmuHM05bgJDnyfd9JHRGheaFqrvgIsoYhD+vtw13mX//jZB8qlWmM8itG47fP3YXxk8FsFwm2vLA0bYKYUjdjkL8Ldh/5iMADCqVqWWm1gUNb4OuxBs2PoxxNJOgPKVeX0GhiKmOb6B/BRvzt4kKQaUE6AQ8GcpYAL0HgPoNMFGEhSFVwp4uIOYxAGaOr66fxMJI0RuCLjLjP/ANAl7X+QNN7ATOWxz5ahhDgboIiGwYXe/oGkUWY6d1Id9Cw5YIgNAE6env5INrSmNaxLUt2SgzmEdZjSHtrph+2p+X25fFmx9AFTpAVB0GnUnq3y55qRSZ0EQIsgfEz0Fvn1pszqyzdgMGlzjUTMkhISHl/N+tdHcAZJGWPMDVin+rrHJKAQ0w0KYGZEDUZeBpjXDTJgpkYN6Hno38DkH3ccEDeNMTZTpQZVINzft0Y2Bhu6QRJMnOnSqyvtg55pfbp7NgarukHCmkFL+2+vpX1RyVGotsp/r/karOgGy5YMhm1jLs05VN7sirikGwSZDF7UhjGX6ot0Zi6jBdQQOAO1aqrVaVUFR4rEgEmhfgsmbuv8lUbPAkkhAS7QS5VrAiliEpyh1zpfQ9LGMDhAXyyXDZsSkEHKgAf01UY5RySjXAAPiNqaAebJcfaG7wE5zgERfEEDCDFXmv8AMMtcqv4DEA7ote6Pc9RJMS8WD/gZYN5tou8EaAn9h6DQAChh//pdy4Lhs4DGgkHZ9vl8zHFLlj99ml/zQkXv/sloQNc8SiRa8k7fgCyaDPGo4hZESab6uMOyvYa8BS/HtYjjup9GlEu8R/FcRkqa5s+TW0TNQzGZFEuKWY2LuYArO7vGH2VZURRZRgvfdgJezIbQkRCZf3eLlGCnFlJE7kk8GxIs6lD2IOCLWH5zY3VlSRCWVlY3NvOxwJflP1Jk69EBTy8NAAAAAElFTkSuQmCC","religious":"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"};
+const pickerBitmaps = new Map();
+function catalogPickerIcon(code) {
+  if (!Object.hasOwn(embeddedPickerIcons, code)) {
+    const flag = element('img');
+    flag.src = '/account/flags/' + code + '.png';
+    flag.alt = '';
+    flag.width = 22;
+    flag.height = 15;
+    return flag;
+  }
+  if (!pickerBitmaps.has(code)) {
+    const bytes = Uint8Array.from(atob(embeddedPickerIcons[code]), value => value.charCodeAt(0));
+    pickerBitmaps.set(code, createImageBitmap(new Blob([bytes], {type:'image/png'})));
+  }
+  const icon = element('canvas');
+  icon.width = 22;
+  icon.height = 22;
+  icon.setAttribute('aria-hidden', 'true');
+  pickerBitmaps.get(code).then(bitmap => icon.getContext('2d').drawImage(bitmap,0,0,22,22)).catch(() => {});
+  return icon;
+}
+function countryField() {
   const field = element('fieldset', undefined, 'country-field');
-  field.append(element('legend', title));
+  field.append(element('legend', 'الدولة أو التصنيف'));
   const picker = element('details', undefined, 'country-picker');
   const current = element('summary', 'اختَر الدولة');
   const list = element('div', undefined, 'country-list');
@@ -98,14 +152,8 @@ function countryField(title) {
   input.dataset.answer = 'country';
   const choiceContent = (node, country) => {
     node.replaceChildren();
-    if (country.iso) {
-      const flag = element('img');
-      flag.src = '/account/flags/' + country.iso.toLowerCase() + '.png';
-      flag.alt = '';
-      flag.width = 22;
-      flag.height = 15;
-      node.append(flag);
-    }
+    const icon = country.kind === 'category' && country.id === 'religious' ? 'religious' : countryIso(country).toLowerCase();
+    if (icon) node.append(catalogPickerIcon(icon));
     node.append(element('span', countryName(country)));
   };
   for (const country of account.countries ?? []) {
@@ -125,7 +173,8 @@ function countryField(title) {
   return field;
 }
 function selectOffer(product) {
-  selection = product;
+  selection = roomPreview(product);
+  product = selection;
   operationId = crypto.randomUUID();
   const [title, description, label] = kinds[product.service];
   $('service-title').textContent = title;
@@ -137,7 +186,7 @@ function selectOffer(product) {
   $('name-label').textContent = label ?? '';
   $('order-name').required = !$('name-field').hidden;
   const fields = (product.fields ?? []).map(title => {
-    if (title === 'الدولة') return countryField(title);
+    if (title === 'الدولة') return countryField();
     const label = element('label', title);
     const input = element('input');
     input.dataset.answer = 'text';
@@ -156,8 +205,9 @@ function selectOffer(product) {
   $('plan-details').replaceChildren(...details.map(text => element('li', text)));
   $('plan-details').hidden = !details.length;
   $('total').textContent = money(product.cents);
-  $('submit-order').disabled = product.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
-  message($('order-error'), product.cents > account.balance ? errors['insufficient-credit'] :
+  $('submit-order').disabled = !checkoutReady() || product.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
+  message($('order-error'), !checkoutReady() ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
+    product.cents > account.balance ? errors['insufficient-credit'] :
     productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
 }
 
@@ -225,7 +275,7 @@ function render() {
     tile.append(button);
     return tile;
   }));
-  drawList('room-list', account.rooms, room => [room.name, room.featured ? 'مميزة' : 'غرفة', room.expiresAt ? `الانتهاء ${date(room.expiresAt)}` : 'مرتبطة بحسابك'], 'ما عندك غرف مرتبطة بالحساب بعد.');
+  drawSubscriptions();
   const statuses = { pending: 'قيد التنفيذ', completed: 'مكتمل', refunded: 'تم ردّ الرصيد' };
   drawList('order-list', account.orders, order => [[order.planLabel ?? kinds[order.service]?.[0] ?? 'طلب سابق', term(order.months), order.name].filter(Boolean).join(' · '), statuses[order.status], `${date(order.created)} · ${money(order.cents)}${order.reference ? ` · ${order.reference}` : ''}`], 'ما عندك طلبات بعد.');
   account.orders.forEach((order, index) => {
@@ -351,7 +401,7 @@ function showReceipt(receipt) {
     const room = receipt.room;
     const country = (account.countries ?? []).find(item => item.name === room.countryLabel);
     append('تم إضافة الغرفة بنجاح', [['اسم الغرفة',room.name],['مالك الغرفة',room.owner],
-      ['الدولة',country ? countryName(country) : room.countryLabel],['سعة الغرفة',room.capacity],
+      [country?.kind === 'category' ? 'التصنيف' : 'الدولة',country ? countryName(country) : room.countryLabel],['سعة الغرفة',room.capacity],
       ...Object.entries(roleNames).map(([key,label])=>[label,room.limits[key]]),
       ['اسم المستخدم',room.username],['كلمة مرور الماستر العام',room.password],['كود الغرفة',room.code]],
       'كود الغرفة يُستخدم لتغيير كلمة مرور الماستر العام من داخل الغرفة. احتفظ به ولا تشاركه. عند فقدانه، تُصدر كودًا جديدًا عبر خدمة تغيير الكود المدفوعة.');
@@ -416,7 +466,7 @@ $('order-dialog').addEventListener('cancel', event => { if ($('submit-order').da
 $('order-form').addEventListener('submit', async event => {
   event.preventDefault();
   const button = $('submit-order');
-  if (!selection || button.disabled) return;
+  if (!selection || button.disabled || !checkoutReady()) return;
   const fields = [...$('plan-inputs').querySelectorAll('[data-answer]')];
   if (fields.some(field => field.dataset.answer === 'country' && !field.value)) {
     message($('order-error'), errors['checkout-country-required']);
