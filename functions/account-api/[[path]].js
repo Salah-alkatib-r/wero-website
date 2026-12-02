@@ -1,5 +1,5 @@
 const routes = { google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', 'order-retry': 'POST', withdraw: 'POST',
-  'wallet-convert': 'POST', 'gem-deposit': 'POST', logout: 'POST' };
+  'wallet-convert': 'POST', 'gem-deposit': 'POST', subscription: 'POST', logout: 'POST' };
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);

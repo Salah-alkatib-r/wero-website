@@ -43,3 +43,15 @@ dialog{width:min(29rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);bor
 .receipt-block dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:.5rem .75rem; margin:.7rem 0; }
 .receipt-block dd { margin:0; overflow-wrap:anywhere; font-weight:700; user-select:text; }
 #order-receipt .primary { margin-top:.5rem; }
+.subscription-record {border:1px solid var(--line);border-radius:1rem;background:white;overflow:hidden}
+.subscription-record summary {display:block;cursor:pointer}
+.subscription-record summary .record {border:0;background:transparent}
+.subscription-record summary strong {display:flex;gap:.45rem;align-items:center}
+.subscription-badge {width:24px;height:26px;object-fit:contain;flex:none;vertical-align:middle}
+.subscription-tools {display:flex;flex-wrap:wrap;gap:.25rem 1rem;padding:.1rem 1rem .55rem}
+.subscription-tools ~ div,.subscription-tools ~ p {margin-inline:1rem}
+.subscription-tools ~ p:not(:empty) {margin-block:.5rem 1rem}
+.subscription-tools ~ div:not(:empty) {margin-block:.25rem 1rem}
+.slot-counter {display:flex;gap:.7rem;align-items:center;width:max-content;margin:.55rem 0}
+.slot-counter button {padding:0;text-align:center;width:44px;height:44px;text-decoration:none;border:1px solid var(--line);border-radius:.6rem}
+.slot-counter output {min-width:2rem;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
