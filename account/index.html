@@ -78,9 +78,15 @@
     <label id="name-field" hidden><span id="name-label"></span><input id="order-name" name="name" maxlength="80" autocomplete="off"></label>
     <div id="plan-inputs" class="plan-inputs"></div>
     <div class="total"><span>الإجمالي</span><strong id="total" dir="ltr"></strong></div>
-    <p class="muted">بيُخصم المبلغ من رصيدك عند التأكيد. بتتابع التنفيذ من «طلباتي».</p>
+    <p class="muted">بيفحص ويرو البيانات أولًا. إذا كانت متاحة ورصيدك كافي، بيُخصم المبلغ وتظهر بيانات الخدمة.</p>
     <p class="notice" id="order-error" role="alert" hidden></p><button type="submit" class="primary" id="submit-order">تأكيد الطلب</button>
   </form></dialog>
+  <dialog id="order-receipt" aria-labelledby="receipt-title">
+    <div class="modal-head"><h2 id="receipt-title">تم تنفيذ الطلب</h2><button type="button" id="close-receipt" aria-label="إغلاق">×</button></div>
+    <div id="receipt-content"></div>
+    <p id="receipt-copy-status" class="muted" role="status"></p>
+    <button id="copy-receipt" type="button" class="primary">نسخ البيانات</button>
+  </dialog>
   <dialog id="gem-deposit-dialog" aria-labelledby="gem-deposit-title">
     <form id="gem-deposit-form">
       <div class="modal-head"><h2 id="gem-deposit-title">تحويل الجواهر إلى ملفي</h2><button id="cancel-gem-deposit" type="button" aria-label="إغلاق">×</button></div>

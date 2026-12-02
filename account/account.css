@@ -31,3 +31,15 @@ dialog{width:min(29rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);bor
 .wallet-actions .quiet { border:1px solid #c2d5d0; padding:.55rem .8rem; border-radius:.65rem; min-height:44px; background:#fff; color:#16483f; }
 .wallet-actions .quiet:disabled { opacity:.5; cursor:default; }
 #gem-deposit-dialog select { width:100%; margin:.4rem 0 .8rem; }
+.country-field { min-width:0; margin:0; padding:0; border:0; }
+.country-field legend { font-weight:700; margin-bottom:.3rem; }
+.country-picker summary { cursor:pointer; padding:.6rem .75rem; background:#fff; border:1px solid #c2d5d0; border-radius:.65rem; }
+.country-picker summary img, .country-list img { margin-inline-end:.6rem; vertical-align:middle; object-fit:contain; }
+.country-list { max-height:15rem; overflow:auto; background:#fff; border:1px solid #c2d5d0; border-radius:.65rem; margin-top:.35rem; }
+.country-list button { display:block; border:0; background:transparent; text-align:start; color:inherit; width:100%; min-height:44px; padding:.4rem .75rem; font:inherit; cursor:pointer; }
+.country-list button:hover, .country-list button:focus-visible { background:#e5f3ed; }
+.receipt-block { padding-block:.5rem; }
+.receipt-block + .receipt-block { border-top:1px solid #c2d5d0; }
+.receipt-block dl { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:.5rem .75rem; margin:.7rem 0; }
+.receipt-block dd { margin:0; overflow-wrap:anywhere; font-weight:700; user-select:text; }
+#order-receipt .primary { margin-top:.5rem; }
