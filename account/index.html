@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#143f3a">
   <title>حسابي | Wero</title>
   <link rel="icon" href="/assets/wero-icon.png">
-  <link rel="stylesheet" href="/account/account.css">
-  <script src="/account/account.js?v=root-slots-1" type="module"></script>
+  <link rel="stylesheet" href="/account/account.css?v=billing-followup-1">
+  <script src="/account/account.js?v=billing-followup-1" type="module"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner"><a class="brand" href="/" aria-label="موقع ويرو"><img src="/assets/wero-icon.png" alt="" width="37" height="37"><b dir="ltr">Wero<span>.</span></b></a><a id="exit" href="/">الموقع الرئيسي</a></div></header>
@@ -77,6 +77,7 @@
     <label id="room-field" hidden>الغرفة<select id="room-select" name="room"></select></label>
     <label id="name-field" hidden><span id="name-label"></span><input id="order-name" name="name" maxlength="80" autocomplete="off"></label>
     <div id="plan-inputs" class="plan-inputs"></div>
+    <div id="order-extras" class="plan-inputs"></div>
     <div class="total"><span>الإجمالي</span><strong id="total" dir="ltr"></strong></div>
     <p class="muted">بيفحص ويرو البيانات أولًا. إذا كانت متاحة ورصيدك كافي، بيُخصم المبلغ وتظهر بيانات الخدمة.</p>
     <p class="notice" id="order-error" role="alert" hidden></p><button type="submit" class="primary" id="submit-order">تأكيد الطلب</button>
@@ -86,6 +87,17 @@
     <div id="receipt-content"></div>
     <p id="receipt-copy-status" class="muted" role="status"></p>
     <button id="copy-receipt" type="button" class="primary">نسخ البيانات</button>
+  </dialog>
+  <dialog id="conversion-dialog" aria-labelledby="conversion-title">
+    <form id="conversion-form">
+      <div class="modal-head"><h2 id="conversion-title"></h2><button id="cancel-conversion" type="button" aria-label="إغلاق">×</button></div>
+      <p id="conversion-balance"></p>
+      <label><span id="conversion-unit"></span><input id="conversion-amount" type="number" required></label>
+      <label id="conversion-profile-field" hidden>الملف المحمي أو الملكي<select id="conversion-profile"></select></label>
+      <p id="conversion-preview" class="muted" aria-live="polite"></p>
+      <p id="conversion-error" class="notice" role="alert" hidden></p>
+      <button id="submit-conversion" class="primary" type="submit">تأكيد التحويل</button>
+    </form>
   </dialog>
   <dialog id="gem-deposit-dialog" aria-labelledby="gem-deposit-title">
     <form id="gem-deposit-form">
