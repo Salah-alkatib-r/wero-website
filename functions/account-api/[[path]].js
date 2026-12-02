@@ -1,11 +1,12 @@
-const routes = { google: 'GET', callback: 'GET', session: 'GET', order: 'POST', logout: 'POST' };
+const routes = { google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', withdraw: 'POST',
+  'wallet-convert': 'POST', 'gem-deposit': 'POST', logout: 'POST' };
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   const name = url.pathname.split('/').at(-1);
   const headers = new Headers({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
   const reject = (status, error) => Response.json({ ok: false, error }, { status, headers });
-  if (!Object.hasOwn(routes, name) || url.pathname !== '/account-api/' + name) return reject(404, 'not-found');
+  if (!Object.hasOwn(routes, name) || url.pathname !== `/account-api/${name}`) return reject(404, 'not-found');
   if (request.method !== routes[name]) return reject(405, 'method-not-allowed');
   if (url.origin !== 'https://werochat.app') return reject(403, 'invalid-origin');
   const origin = request.headers.get('Origin');
@@ -13,6 +14,7 @@ export async function onRequest({ request, env }) {
   if (typeof env.WERO_ACCOUNT_PROXY_KEY !== 'string' || env.WERO_ACCOUNT_PROXY_KEY.length < 32) return reject(503, 'account-unavailable');
   const outbound = new Headers({ 'X-Wero-Account-Proxy': env.WERO_ACCOUNT_PROXY_KEY });
   for (const name of ['cookie', 'content-type', 'origin', 'x-wero-csrf']) if (request.headers.has(name)) outbound.set(name, request.headers.get(name));
+  // The public proxy forwards one fixed namespace to the official origin.
   try {
     const result = await fetch('https://api.werochat.app' + url.pathname + url.search, { method: request.method, headers: outbound,
       body: request.method === 'POST' ? request.body : undefined, redirect: 'manual' });

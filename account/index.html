@@ -16,9 +16,45 @@
     <p id="notice" class="notice" role="status" hidden></p>
     <section id="signin" class="signin" aria-labelledby="signin-title">
       <div class="welcome"><img src="/assets/wero-icon.png" alt="" width="70" height="70"><h1 id="signin-title">حسابي في ويرو</h1><p>غرفك واشتراكاتك ورصيدك بمكان واحد.</p><div class="waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <div class="sign-card"><h2>تسجيل الدخول</h2><p>استخدم حساب Google المرتبط بالبريد المسجّل لدى إدارة ويرو.</p><a class="google" href="/account-api/google"><span class="google-mark" aria-hidden="true">G</span> المتابعة باستخدام Google</a><a class="support" href="mailto:support@werochat.app">تواصل معنا لتفعيل حسابك</a></div>
+      <div class="sign-card"><h2>تسجيل الدخول</h2><p id="sign-in-guide">استخدم حساب Google المرتبط بخدماتك أو بمحفظة هداياك.</p><a id="google-sign-in" class="google" href="/account-api/google"><span class="google-mark" aria-hidden="true">G</span> المتابعة باستخدام Google</a><a class="support" href="mailto:support@werochat.app">تواصل معنا لتفعيل لوحة حسابي</a></div>
     </section>
     <div id="dashboard" hidden>
+      <nav class="tabs portal-tabs" aria-label="أقسام حسابك">
+        <button type="button" id="portal-account">لوحة حسابي</button>
+        <button type="button" id="portal-gifts">محفظة الهدايا</button>
+      </nav>
+      <section id="gift-wallet" class="section" aria-labelledby="gift-wallet-title" hidden>
+        <div class="heading"><h1 id="gift-wallet-title">محفظة الهدايا</h1><p id="gift-email" dir="ltr"></p></div>
+        <div class="overview">
+          <div><p>الحد الأدنى لسحب الأرباح</p><strong id="withdrawal-minimum" dir="ltr"></strong></div>
+          <div class="wallet"><span>الرصيد المتاح للسحب</span><strong id="gift-balance" dir="ltr"></strong></div>
+        </div>
+        <p id="gift-notice" class="notice" role="status" hidden></p>
+        <div class="wallet-actions">
+          <button id="convert-gems" type="button" class="quiet" disabled>تحويل الرصيد إلى جواهر</button>
+          <button id="convert-points" type="button" class="quiet" disabled>تحويل الرصيد إلى نقاط شراء</button>
+        </div>
+        <div id="gift-account-balances" class="wallet-actions" hidden>
+          <button id="gift-gems" type="button" class="quiet" aria-controls="gem-deposit-dialog"></button>
+          <button id="gift-points" type="button" class="quiet"></button>
+        </div>
+        <button id="start-withdrawal" type="button" class="primary" aria-controls="withdrawal-form" aria-expanded="false">اضغط لبدء عملية التحويل</button>
+        <form id="withdrawal-form" class="tile withdrawal-form" hidden>
+          <label for="withdrawal-name">الاسم الكامل والكنية</label><input id="withdrawal-name" name="fullName" required maxlength="120" autocomplete="name">
+          <label for="withdrawal-country">الدولة</label><input id="withdrawal-country" name="country" required maxlength="80" autocomplete="country-name">
+          <label for="withdrawal-phone">رقم الهاتف مع مفتاح الدولة</label><input id="withdrawal-phone" name="phone" type="tel" dir="ltr" required maxlength="28" autocomplete="tel">
+          <p class="muted">رح نحجز كامل الرصيد المتاح عند تقديم الطلب ونستخدم بيانات التواصل لمتابعة السحب.</p>
+          <p class="notice" id="withdrawal-error" role="alert" hidden></p>
+          <button type="submit" id="submit-withdrawal" class="primary">تقديم طلب السحب</button>
+        </form>
+        <div class="heading ledger-heading"><h2>طلبات السحب</h2></div>
+        <div id="withdrawal-list" class="list"></div>
+        <div id="gem-deposit-history" hidden>
+          <div class="heading ledger-heading"><h2>تحويلات الجواهر</h2></div>
+          <div id="gem-deposit-list" class="list"></div>
+        </div>
+      </section>
+      <div id="account-services" hidden>
       <section class="overview" aria-labelledby="account-title">
         <div><h1 id="account-title">حسابي</h1><p id="greeting"></p><p id="email" dir="ltr"></p></div>
         <div class="wallet"><span>الرصيد الشرائي المتاح</span><strong id="balance" dir="ltr"></strong><button class="quiet" type="button" data-view="activity">سجلّ الرصيد</button></div>
@@ -27,6 +63,7 @@
       <section id="services" class="section"><div class="heading"><h2>خدمات ويرو</h2><p>اختَر الخدمة وشوف تفاصيلها وسعرها قبل تأكيد طلبك. <a class="support" href="/prices/">قائمة الأسعار الرسمية</a></p></div><div id="service-grid" class="grid"></div></section>
       <section id="rooms" class="section" hidden><div class="heading"><h2>غرفي</h2><p>بتظهر هون الغرف المرتبطة ببريد حسابك.</p></div><div id="room-list" class="list"></div></section>
       <section id="activity" class="section" hidden><div class="heading"><h2>طلباتي</h2><p>تابع حالة التنفيذ، وبتشوف أي مبلغ مرتجع في سجلّ الرصيد.</p></div><div id="order-list" class="list"></div><div class="heading ledger-heading"><h2>سجلّ الرصيد</h2></div><div id="ledger-list" class="list"></div></section>
+      </div>
     </div>
   </main>
   <footer class="shell footer"><section class="support-links" aria-labelledby="support-title"><h2 id="support-title">تواصل مع الدعم</h2><div>
@@ -44,5 +81,15 @@
     <p class="muted">بيُخصم المبلغ من رصيدك عند التأكيد. بتتابع التنفيذ من «طلباتي».</p>
     <p class="notice" id="order-error" role="alert" hidden></p><button type="submit" class="primary" id="submit-order">تأكيد الطلب</button>
   </form></dialog>
+  <dialog id="gem-deposit-dialog" aria-labelledby="gem-deposit-title">
+    <form id="gem-deposit-form">
+      <div class="modal-head"><h2 id="gem-deposit-title">تحويل الجواهر إلى ملفي</h2><button id="cancel-gem-deposit" type="button" aria-label="إغلاق">×</button></div>
+      <p id="gem-deposit-amount"></p>
+      <label for="gem-profile">الملف المحمي أو الملكي</label>
+      <select id="gem-profile" name="profileId" required></select>
+      <p class="notice" id="gem-deposit-error" role="alert" hidden></p>
+      <button id="submit-gem-deposit" class="primary" type="submit">تحويل الجواهر</button>
+    </form>
+  </dialog>
 </body>
 </html>
