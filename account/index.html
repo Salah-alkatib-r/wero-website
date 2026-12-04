@@ -8,7 +8,7 @@
   <title>حسابي | Wero</title>
   <link rel="icon" href="/assets/wero-icon.png">
   <link rel="stylesheet" href="/account/account.css?v=billing-followup-2">
-  <script src="/account/account.js?v=billing-followup-2" type="module"></script>
+  <script src="/account/account.js?v=wallet-recipient-1" type="module"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner"><a class="brand" href="/" aria-label="موقع ويرو"><img src="/assets/wero-icon.png" alt="" width="37" height="37"><b dir="ltr">Wero<span>.</span></b></a><a id="exit" href="/">الموقع الرئيسي</a></div></header>
@@ -94,6 +94,9 @@
       <p id="conversion-balance"></p>
       <label><span id="conversion-unit"></span><input id="conversion-amount" type="number" required></label>
       <label id="conversion-profile-field" hidden>الملف المحمي أو الملكي<select id="conversion-profile"></select></label>
+      <label id="conversion-recipient-field" hidden>اسم الملف المحمي أو الملكي
+        <input id="conversion-recipient" maxlength="100" dir="auto" autocomplete="off" placeholder="اكتب الاسم كما يظهر في ويرو">
+      </label>
       <p id="conversion-preview" class="muted" aria-live="polite"></p>
       <p id="conversion-error" class="notice" role="alert" hidden></p>
       <button id="submit-conversion" class="primary" type="submit">تأكيد التحويل</button>

@@ -27,6 +27,8 @@ const errors = { 'not-registered': 'هالبريد مالو حساب مسجّل 
   'invalid-conversion-amount': 'أدخل مبلغًا صالحًا ضمن الرصيد المتاح.',
   'renewal-term-pending': 'في تجديد قيد التنفيذ لمدة مختلفة. اختَر نفس المدة لمتابعته.',
   'profile-not-owned': 'هالملف ما عاد مرتبط بحسابك.',
+  'profile-not-found': 'ما لقينا ملفًا محميًا أو ملكيًا مطابقًا. تأكد من الاسم المكتوب.',
+  'invalid-gem-deposit': 'تأكد من اسم الملف ومبلغ التحويل.',
   'wallet-balance-changed': 'تغيّر الرصيد. حدّث الصفحة وشوف المبلغ الجديد قبل ما تعيد التحويل.',
   'checkout-room-taken': 'عذرًا، اسم الغرفة غير متاح لأن في غرفة مسجّلة بنفس الاسم أو باسم مشابه.',
   'checkout-country-required': 'اختَر دولة من قائمة الدول المتاحة.',
@@ -533,7 +535,8 @@ function render() {
   $('withdrawal-minimum').textContent = money(gifts?.minimum ?? 10000);
   $('start-withdrawal').disabled = !Number.isSafeInteger(gifts?.balance);
   const canConvert = Boolean(account.services && account.walletAmounts && gifts?.balance > 0 && !walletActionBusy);
-  $('convert-gems').disabled = !canConvert;
+  $('convert-gems').disabled = !canConvert &&
+    !(account.giftRecipientConversion && gifts?.balance >= 10 && !walletActionBusy);
   $('convert-points').disabled = !canConvert;
   $('gift-account-balances').hidden = !account.services;
   $('gift-gems').textContent = 'جواهر · ' + quantity(gifts?.gems ?? 0);
@@ -609,31 +612,39 @@ let conversionMode;
 function conversionValues() {
   const value = $('conversion-amount').value;
   const points = conversionMode === 'points';
-  const cents = points && /^\d+(\.\d{1,2})?$/.test(value) ? Math.round(Number(value)*100) :
-    !points && /^\d+$/.test(value) ? Number(value)*10 : 0;
+  const dollars = points || conversionMode === 'recipient';
+  const cents = dollars && /^\d+(\.\d{1,2})?$/.test(value) ? Math.round(Number(value)*100) :
+    !dollars && /^\d+$/.test(value) ? Number(value)*10 : 0;
   const balance = conversionMode==='purchase' ? account.balance : account.gifts.balance;
-  return { cents, balance, valid:Number.isSafeInteger(cents) && cents>0 && cents<=balance && (points || cents<=10_000_000) };
+  return { cents, balance, valid:Number.isSafeInteger(cents) && cents>0 && cents<=balance &&
+    (points || (cents%10===0 && cents<=10_000_000)) };
 }
 function updateConversion() {
   const {cents,valid} = conversionValues();
   const profile = $('conversion-profile').value;
-  $('submit-conversion').disabled = walletActionBusy || !valid || (conversionMode==='purchase' && !profile);
+  const recipient = $('conversion-recipient').value.trim();
+  $('submit-conversion').disabled = walletActionBusy || !valid || (conversionMode==='purchase' && !profile) ||
+    (conversionMode==='recipient' && !recipient);
   $('conversion-preview').textContent = valid ? 'سيتم تحويل '+money(cents)+' إلى '+
     (conversionMode==='points' ? money(cents)+' رصيد شرائي.' : quantity(cents/10)+' جوهرة.') : '';
 }
 function openConversion(mode) {
-  if (walletActionBusy || !account?.services || !account.walletAmounts) return;
+  const direct = mode === 'recipient';
+  if (walletActionBusy || !account ||
+      (direct ? !account.giftRecipientConversion : !account.services || !account.walletAmounts)) return;
   conversionMode = mode;
   const purchase = mode === 'purchase', points = mode === 'points';
   const giftProfile = mode==='gems' && account.giftProfileConversion && account.gifts.profiles?.length;
   $('conversion-form').reset();
   $('conversion-title').textContent = points ? 'تحويل الرصيد إلى نقاط شراء' : 'تحويل الرصيد إلى جواهر';
   $('conversion-balance').textContent = 'رصيدك المتاح '+money(purchase ? account.balance : account.gifts.balance);
-  $('conversion-unit').textContent = points ? 'المبلغ المراد تحويله بالدولار' : 'عدد الجواهر';
+  $('conversion-unit').textContent = points || direct ? 'المبلغ المراد تحويله بالدولار' : 'عدد الجواهر';
   const input = $('conversion-amount');
-  input.min = input.step = points ? '0.01' : '1';
-  input.inputMode = points ? 'decimal' : 'numeric';
+  input.min = input.step = points ? '0.01' : direct ? '0.10' : '1';
+  input.inputMode = points || direct ? 'decimal' : 'numeric';
   $('conversion-profile-field').hidden = !purchase && !giftProfile;
+  $('conversion-recipient-field').hidden = !direct;
+  $('conversion-recipient').required = direct;
   const profile = $('conversion-profile');
   profile.required = purchase;
   profile.replaceChildren(new Option(giftProfile?'احتفظ بالجواهر في المحفظة':'اختَر الملف',''),...(account.gifts.profiles ?? []).map(item =>
@@ -651,7 +662,8 @@ $('conversion-form').addEventListener('submit',async event => {
   const mode = conversionMode;
   const {cents,balance} = conversionValues();
   const profileId = $('conversion-profile-field').hidden ? '' : $('conversion-profile').value;
-  const signature = JSON.stringify([mode,cents,profileId]);
+  const recipientName = mode==='recipient' ? $('conversion-recipient').value.trim() : undefined;
+  const signature = JSON.stringify([mode,cents,profileId,recipientName]);
   if (conversionOperation?.signature !== signature)
     conversionOperation = { signature, id: crypto.randomUUID() };
   const operationId = conversionOperation.id;
@@ -661,12 +673,13 @@ $('conversion-form').addEventListener('submit',async event => {
   try {
     const result = mode==='purchase' ?
       await api('gem-deposit',{fromPurchase:true,quantity:cents/10,profileId,operationId}) :
-      await api('wallet-convert',{mode,operationId,amountCents:cents,expectedCents:balance,profileId:profileId || undefined});
+      await api('wallet-convert',{mode:recipientName?'gems':mode,operationId,amountCents:cents,
+        expectedCents:balance,profileId:profileId || undefined,recipientName});
     conversionOperation = undefined;
     conversionDialog.close();
     try { account = await api('session'); } catch {}
     const delivered = account.gifts.gemDeposits?.find(item => item.id===result.id)?.status ?? result.status;
-    const feedback = profileId ?
+    const feedback = profileId || recipientName ?
       delivered==='sent' ? 'تم تأكيد التحويل وإضافة الجواهر للملف.' :
       delivered==='rejected' ? (mode==='purchase'?'تعذّر التحويل وتم ردّ المبلغ لرصيدك الشرائي.':'تعذّر التحويل وتم ردّ المبلغ لمحفظة الهدايا.') :
       'تم تسجيل التحويل. تابع حالته في محفظة الهدايا ضمن تحويلات الجواهر.' :
@@ -679,7 +692,7 @@ $('conversion-form').addEventListener('submit',async event => {
     else render();
   }
 });
-$('convert-gems').addEventListener('click', () => openConversion('gems'));
+$('convert-gems').addEventListener('click', () => openConversion(account?.services?'gems':'recipient'));
 $('convert-points').addEventListener('click', () => openConversion('points'));
 const gemDialog = $('gem-deposit-dialog');
 $('gift-gems').addEventListener('click', () => {
