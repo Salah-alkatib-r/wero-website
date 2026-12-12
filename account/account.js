@@ -14,6 +14,7 @@ const subscriptionOrderLabels = {
   'root-slots': 'إضافة خانات أسماء للوحة الروت',
 };
 const needsRoom = new Set(['featured', 'master', 'root-name', 'root-panel']);
+const restrictedCreditLabels = Object.freeze({royal:'ملفات ملكي',protected:'ملفات محمي',room:'غرف','root-panel':'لوحة روت','root-name':'اسم روت'});
 const errors = { 'not-registered': 'هالبريد مالو حساب مسجّل لدى إدارة ويرو.', 'sign-in': 'تعذّر تسجيل الدخول. جرّب مرة ثانية.',
   'account-unavailable': 'لوحة حسابي غير متاحة حاليًا. جرّب مرة ثانية.', 'sign-in-required': 'انتهت الجلسة. سجّل دخول من جديد.',
   'insufficient-credit': 'رصيدك الحالي غير كافٍ لهالطلب.', 'price-changed': 'تغيّر السعر. حدّث الصفحة وشوف السعر الجديد.',
@@ -468,10 +469,12 @@ function selectOffer(product) {
   const extra = $('order-extras');
   extra.replaceChildren();
   const updateTotal = () => {
+    const dedicated = Math.min(product.cents, account.restrictedBalances?.[product.service] ?? 0);
+    const insufficient = selection.cents - dedicated > account.balance;
     $('total').textContent = money(selection.cents);
-    $('submit-order').disabled = !offerReady(product) || selection.cents > account.balance || (productNeedsRoom(product) && !account.rooms.length);
+    $('submit-order').disabled = !offerReady(product) || insufficient || (productNeedsRoom(product) && !account.rooms.length);
     message($('order-error'), !offerReady(product) ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
-      selection.cents > account.balance ? errors['insufficient-credit'] :
+      insufficient ? errors['insufficient-credit'] :
       productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
   };
   if (product.service === 'root-panel' && account.walletAmounts) {
@@ -552,6 +555,16 @@ function render() {
   $('greeting').textContent = account.name ? `أهلًا، ${account.name}` : 'إدارة خدمات ويرو واشتراكاتك';
   $('email').textContent = account.email;
   $('balance').textContent = money(account.balance);
+  const restricted = Object.entries(account.restrictedBalances ?? {})
+    .filter(([service,cents])=>restrictedCreditLabels[service] && cents>0);
+  $('restricted-balances').replaceChildren(...restricted.map(([service,cents])=>{
+    const amount = element('bdi',money(cents));
+    amount.dir = 'ltr';
+    const item = element('li', restrictedCreditLabels[service]+' · ');
+    item.append(amount);
+    return item;
+  }));
+  $('restricted-credit').hidden = restricted.length === 0;
   $('service-grid').replaceChildren(...Object.entries(kinds).map(([service, [title, description]]) => {
     const products = account.catalog.filter(item => item.service === service);
     const product = products[0];
@@ -589,7 +602,7 @@ function render() {
   const entries = { credit: 'إضافة رصيد', purchase: 'طلب خدمة', refund: 'استرجاع رصيد', 'gift-points': 'تحويل من محفظة الهدايا' };
   drawList('ledger-list', account.ledger, item => [
     item.reference==='profile-gems' && item.action==='purchase' ? 'تحويل الرصيد إلى جواهر' : entries[item.action],
-    money(item.cents), date(item.created)
+    [money(item.cents),restrictedCreditLabels[item.service]].filter(Boolean).join(' · '), date(item.created)
   ], 'ما في حركات رصيد بعد.');
 }
 

@@ -8,7 +8,7 @@
   <title>حسابي | Wero</title>
   <link rel="icon" href="/assets/wero-icon.png">
   <link rel="stylesheet" href="/account/account.css?v=billing-followup-2">
-  <script src="/account/account.js?v=wallet-recipient-1" type="module"></script>
+  <script src="/account/account.js?v=credit-scope-20261212" type="module"></script>
 </head>
 <body>
   <header class="top"><div class="shell top-inner"><a class="brand" href="/" aria-label="موقع ويرو"><img src="/assets/wero-icon.png" alt="" width="37" height="37"><b dir="ltr">Wero<span>.</span></b></a><a id="exit" href="/">الموقع الرئيسي</a></div></header>
@@ -58,6 +58,7 @@
       <section class="overview" aria-labelledby="account-title">
         <div><h1 id="account-title">حسابي</h1><p id="greeting"></p><p id="email" dir="ltr"></p></div>
         <div class="wallet"><span>الرصيد الشرائي المتاح</span><strong id="balance" dir="ltr"></strong><button class="quiet" type="button" data-view="activity">سجلّ الرصيد</button></div>
+        <section id="restricted-credit" class="wallet" hidden><div><strong>أرصدة مخصّصة للشراء</strong><ul id="restricted-balances"></ul></div></section>
       </section>
       <nav class="tabs" aria-label="أقسام حسابي"><button type="button" data-view="services" aria-current="page">الخدمات</button><button type="button" data-view="rooms">اشتراكي</button><button type="button" data-view="activity">الطلبات والرصيد</button></nav>
       <section id="services" class="section"><div class="heading"><h2>خدمات ويرو</h2><p>اختَر الخدمة وشوف تفاصيلها وسعرها قبل تأكيد طلبك. <a class="support" href="/prices/">قائمة الأسعار الرسمية</a></p></div><div id="service-grid" class="grid"></div></section>
