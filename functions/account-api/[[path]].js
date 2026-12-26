@@ -1,4 +1,4 @@
-const routes = { google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', 'order-retry': 'POST', withdraw: 'POST',
+const routes = { staff: 'POST', 'staff-google': 'GET', google: 'GET', 'google-gift': 'POST', callback: 'GET', session: 'GET', order: 'POST', 'order-retry': 'POST', withdraw: 'POST',
   'wallet-convert': 'POST', 'gem-deposit': 'POST', subscription: 'POST', logout: 'POST' };
 
 export async function onRequest({ request, env }) {
@@ -10,10 +10,15 @@ export async function onRequest({ request, env }) {
   if (request.method !== routes[name]) return reject(405, 'method-not-allowed');
   if (url.origin !== 'https://werochat.app') return reject(403, 'invalid-origin');
   const origin = request.headers.get('Origin');
-  if ((origin && origin !== url.origin) || (request.method === 'POST' && origin !== url.origin)) return reject(403, 'invalid-origin');
+  if (name === 'staff') {
+    if (request.headers.has('Origin') || request.headers.has('Sec-Fetch-Site')) return reject(403, 'invalid-origin');
+    if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return reject(415, 'invalid-content');
+  } else if ((origin && origin !== url.origin) || (request.method === 'POST' && origin !== url.origin)) return reject(403, 'invalid-origin');
   if (typeof env.WERO_ACCOUNT_PROXY_KEY !== 'string' || env.WERO_ACCOUNT_PROXY_KEY.length < 32) return reject(503, 'account-unavailable');
   const outbound = new Headers({ 'X-Wero-Account-Proxy': env.WERO_ACCOUNT_PROXY_KEY });
-  for (const name of ['cookie', 'content-type', 'origin', 'x-wero-csrf']) if (request.headers.has(name)) outbound.set(name, request.headers.get(name));
+  for (const field of (name === 'staff' ? ['content-type'] : ['cookie', 'content-type', 'origin', 'x-wero-csrf'])) {
+    if (request.headers.has(field)) outbound.set(field, request.headers.get(field));
+  }
   // The public proxy forwards one fixed namespace to the official origin.
   try {
     const result = await fetch('https://api.werochat.app' + url.pathname + url.search, { method: request.method, headers: outbound,
