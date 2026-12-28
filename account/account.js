@@ -67,7 +67,7 @@ function element(tag, text, className) {
 function message(node, text) { node.textContent = text ?? ''; node.hidden = !text; }
 
 async function api(endpoint, body) {
-  const response = await fetch('/account-api/' + endpoint, body === undefined ? {} : { method: 'POST',
+  const response = await fetch('/account-api/' + endpoint, body === undefined ? {cache:'no-store'} : { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Wero-CSRF': account.csrf }, body: JSON.stringify(body) });
   const result = await response.json();
   if (!response.ok || !result.ok) throw Error(result.error ?? 'account-unavailable');
@@ -469,12 +469,13 @@ function selectOffer(product) {
   const extra = $('order-extras');
   extra.replaceChildren();
   const updateTotal = () => {
-    const dedicated = Math.min(product.cents, account.restrictedBalances?.[product.service] ?? 0);
-    const insufficient = selection.cents - dedicated > account.balance;
+    const dedicated = Math.min(selection.cents, account.restrictedBalances?.[product.service] ?? 0);
+    const general = account.balance - (product.service==='gems' ? account.serviceOnlyBalance||0 : 0);
+    const insufficient = selection.cents - dedicated > general;
     $('total').textContent = money(selection.cents);
     $('submit-order').disabled = !offerReady(product) || insufficient || (productNeedsRoom(product) && !account.rooms.length);
     message($('order-error'), !offerReady(product) ? 'جارٍ تحديث نظام الطلبات. التفاصيل ظاهرة، والتأكيد بيتاح بعد اكتمال التحديث.' :
-      insufficient ? errors['insufficient-credit'] :
+      insufficient ? errors['insufficient-credit']+' المتاح لهذا الطلب '+money(general+dedicated)+' · الناقص '+money(selection.cents-dedicated-general) :
       productNeedsRoom(product) && !account.rooms.length ? 'بتحتاج غرفة مرتبطة بحسابك أول.' : '');
   };
   if (product.service === 'root-panel' && account.walletAmounts) {
@@ -571,7 +572,20 @@ function render() {
     const tile = element('article', undefined, 'tile');
     const button = element('button', product ? 'التفاصيل والطلب' : 'غير متاحة');
     button.disabled = !product;
-    if (product) button.addEventListener('click', () => openOrder(products));
+    if (product) button.addEventListener('click', async () => {
+      button.disabled=true;
+      try {
+        const fresh=await api('session');
+        if(!button.isConnected)return;
+        if(fresh.email!==account.email||!fresh.services)return location.reload();
+        const options=fresh.catalog.filter(item=>item.service===service);
+        if(!options.length)throw Error('price-changed');
+        account=fresh;
+        render();
+        openOrder(options);
+      } catch(error) {message($('notice'),errorText(error.message));}
+      finally {button.disabled=false;}
+    });
     tile.append(element('h3', title), element('p', description));
     tile.append(button);
     return tile;
@@ -599,7 +613,7 @@ function render() {
     });
     $('order-list').children[index].append(retry);
   });
-  const entries = { credit: 'إضافة رصيد', purchase: 'طلب خدمة', refund: 'استرجاع رصيد', 'gift-points': 'تحويل من محفظة الهدايا' };
+  const entries = { credit: 'إضافة رصيد', 'reverse-credit':'تصحيح شحنة', purchase: 'طلب خدمة', refund: 'استرجاع رصيد', 'gift-points': 'تحويل من محفظة الهدايا' };
   drawList('ledger-list', account.ledger, item => [
     item.reference==='profile-gems' && item.action==='purchase' ? 'تحويل الرصيد إلى جواهر' : entries[item.action],
     [money(item.cents),restrictedCreditLabels[item.service]].filter(Boolean).join(' · '), date(item.created)
